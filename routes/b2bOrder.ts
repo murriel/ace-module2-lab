@@ -17,6 +17,39 @@ export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      const orderLinesDataStr = String(orderLinesData)
+      const normalized = orderLinesDataStr.normalize('NFKC')
+      
+      const blockedKeywords = [
+        'constructor',
+        'prototype',
+        '__proto__',
+        'process',
+        'require',
+        'Function',
+        'global',
+        'window',
+        'eval',
+        'exec',
+        'spawn',
+        'child_process',
+        'import',
+        'Object',
+        'Reflect',
+        'Proxy',
+        'Symbol',
+        'defineProperty',
+        'getPrototypeOf'
+      ]
+
+      const hasBlockedKeyword = blockedKeywords.some(keyword => normalized.includes(keyword))
+      const hasBlockedChar = normalized.includes('\\') || normalized.includes('[') || normalized.includes(']')
+
+      if (hasBlockedKeyword || hasBlockedChar) {
+        next(new Error('Blocked for security reasons: potential sandbox escape or RCE attempt.'))
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
